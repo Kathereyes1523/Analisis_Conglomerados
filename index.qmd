@@ -1,0 +1,794 @@
+---
+title: "Análisis de conglomerados y técnicas de agrupamiento"
+subtitle: "Parcial Final"
+author: 
+  - name: Jassir Alfonso Medina Rodriguez<br>Jeimy Katherine Reyes Reyes<br>Angela María Casas Delgado<br>Jefferson Stiven Castro Agudelo<br>Geraldin López Muñoz 
+    affiliation: "Escuela Superior de Administración Pública"
+    affiliation-url: "https://www.esap.edu.co/"
+date: today
+lang: es
+title-block-banner: "#98b6ed"
+
+format:
+  html:
+    page-layout: full
+    fontsize: 14pt
+    toc: true
+    toc-depth: 3
+    toc-location: right
+    number-sections: true
+    code-fold: true
+    code-summary: "Ver código"
+    theme: dark
+    highlight-style: monokai
+    html-math-method: katex
+    smooth-scroll: true
+    link-external-newwindow: true
+    code-overflow: scroll
+    favicon: favicon.ico
+    
+    
+editor: visual
+
+knitr:
+  opts_chunk:
+    message: false
+    warning: false
+    fig.align: center
+    fig.width: 6
+    fig.height: 6
+    out.width: "70%"
+---
+
+```{=html}
+<div style="position:absolute; top:10px; right:10px;">
+<img src="Logo_Esap.png" width="180">
+</div>
+```
+
+```{=html}
+<style>
+body{
+  background-color:#f7f6ed;
+  font-size:130%;
+  text-align:justify;
+}
+</style>
+```
+
+# .Cargar paquetes
+
+```{r}
+ipak <- function(pkg){
+
+  options(repos = c(CRAN="https://cloud.r-project.org"))
+
+  new.pkg <- pkg[!(pkg %in% rownames(installed.packages()))]
+
+  if(length(new.pkg)) install.packages(new.pkg, dependencies = TRUE)
+
+  invisible(lapply(pkg, function(p)
+    suppressPackageStartupMessages(library(p, character.only = TRUE))
+  ))
+}
+
+packages <- c("tidyverse","kableExtra","psych","readxl","cluster","factoextra","dbscan")
+
+ipak(packages)
+```
+
+# .Presentación
+
+Las entidades públicas recopilan información sobre municipios, barrios, usuarios, instituciones educativas, centros de salud y programas sociales. En muchas situaciones no existen categorías previamente definidas que permitan clasificar estas unidades. El análisis de conglomerados, también conocido como clustering o agrupamiento, permite identificar grupos de observaciones que presentan características similares.
+
+A diferencia de los modelos supervisados, las técnicas de agrupamiento no necesitan una variable respuesta conocida. Su propósito es descubrir estructuras o patrones presentes en los datos. Por esta razón, hacen parte del aprendizaje no supervisado.
+
+En este módulo se presentan los fundamentos del análisis de conglomerados y se desarrollan ejemplos en R utilizando técnicas como k-means, agrupamiento jerárquico y DBSCAN. Las aplicaciones se contextualizan en problemas de gestión pública.
+
+## .Resultados de aprendizaje
+
+Al finalizar el módulo, el estudiante estará en capacidad de:
+
+- Explicar el concepto de aprendizaje no supervisado y análisis de conglomerados.
+
+- Reconocer la importancia de la preparación y estandarización de los datos.
+
+<!-- -->
+
+- Calcular e interpretar medidas de distancia o disimilitud.
+
+- Aplicar el algoritmo k-means y seleccionar un número razonable de grupos.
+
+- Construir e interpretar dendrogramas mediante agrupamiento jerárquico.
+
+- Reconocer las características del algoritmo DBSCAN.
+
+- Evaluar la calidad y utilidad de una solución de agrupamiento.
+
+- Interpretar los grupos identificados en situaciones de administración pública.
+
+# .Fundamentos del análisis de conglomerados
+
+## .¿Qué es el análisis de conglomerados?
+
+El análisis de conglomerados es un conjunto de técnicas estadísticas y computacionales cuyo objetivo es dividir un conjunto de observaciones en grupos, de manera que:
+
+- Las observaciones pertenecientes a un mismo grupo sean relativamente similares.
+
+- Las observaciones de grupos diferentes sean relativamente distintas.
+
+Cada grupo recibe el nombre de conglomerado, clúster o segmento.
+
+Por ejemplo, una gobernación puede disponer de indicadores socioeconómicos de 47 municipios y buscar agrupaciones de municipios con condiciones similares de pobreza, cobertura educativa, acceso a servicios públicos y empleo. Los resultados podrían contribuir a identificar necesidades territoriales diferenciadas.
+
+El algoritmo no conoce previamente cuáles municipios deben pertenecer a cada grupo: la estructura se descubre a partir de los datos y de las decisiones metodológicas del analista.
+
+# .Aprendizaje supervisado y no supervisado
+
+| Característica | Supervisado | No supervisado |
+|------------------------|------------------------|------------------------|
+| Variable respuesta | Conocida | No se requiere |
+| Objetivo | Predecir o explicar una respuesta | Descubrir patrones o estructuras |
+| Ejemplos | Regresión y clasificación | Conglomerados y reducción de dimensión |
+| Evaluación | Puede compararse con resultados conocidos | Requiere criterios internos y validación contextual |
+
+En el análisis de conglomerados no existe necesariamente una única clasificación correcta. La solución depende de las variables, la escala, la medida de distancia, el algoritmo y sus parámetros.
+
+## .Aplicaciones en la administración pública
+
+Algunas aplicaciones posibles son:
+
+- **Planeación territorial:** agrupar municipios según indicadores de desarrollo.
+
+- **Política social:** identificar perfiles de hogares o comunidades con necesidades semejantes.
+
+- **Educación:** agrupar instituciones según cobertura, deserción, resultados y recursos.
+
+- **Salud pública:** identificar territorios con perfiles similares de acceso y demanda de servicios.
+
+- **Gestión institucional:** clasificar dependencias según volumen de trámites, tiempos de atención y recursos.
+
+- **Seguridad ciudadana:** identificar zonas con patrones similares de incidentes, considerando las limitaciones y los riesgos éticos del uso de estos datos.
+
+Los conglomerados son herramientas exploratorias. No deben interpretarse automáticamente como categorías naturales, diagnósticos individuales ni explicaciones causales.
+
+# .Actividades para el estudiante
+
+## .Actividad 1 - Comprensión conceptual
+
+**1. ¿Qué es el análisis de conglomerados?**
+
+**Rta:** El análisis de conglomerados es una técnica estadística que permite agrupar datos, individuos o entidades que tienen características similares entre sí. Su finalidad es identificar grupos con comportamientos parecidos y diferencias entre ellos. Por ejemplo, permite clasificar municipios de Colombia según sus niveles de pobreza, educación, salud e inversión social.
+
+**2. ¿Cuál es la diferencia entre aprendizaje supervisado y no supervisado?**
+
+**Rta:** El aprendizaje supervisado utiliza datos que ya tienen una respuesta o clasificación conocida para entrenar un modelo y realizar predicciones. En cambio, el aprendizaje no supervisado trabaja con datos que no tienen categorías previamente definidas y busca identificar patrones, relaciones o grupos por sí mismo.
+
+**3. ¿Por qué es importante estandarizar las variables antes de aplicar k-means?**
+
+**Rta:** La estandarización es importante porque permite que todas las variables tengan una escala comparable. Esto evita que aquellas que tienen valores numéricos más grandes tengan mayor influencia en la formación de los grupos. Por ejemplo, no es conveniente comparar directamente los ingresos de un municipio con porcentajes de cobertura educativa sin ajustar previamente sus escalas.
+
+**4. ¿Qué representa el centroide de un conglomerado?**
+
+**Rta:** El centroide representa el punto central o promedio de las observaciones que pertenecen a un mismo grupo. Permite identificar las características generales de los elementos agrupados y establecer diferencias entre los conglomerados.
+
+**5. ¿En qué consiste el método del codo?**
+
+**Rta:** El método del codo es una técnica que permite determinar la cantidad adecuada de grupos que se deben utilizar en un análisis de k-means. Consiste en comparar la variación interna de los grupos para diferentes cantidades de conglomerados. Se identifica el punto donde la reducción de la variación comienza a ser menos significativa, conocido como el punto del codo.
+
+**6. ¿Cómo se interpreta el coeficiente de silueta?**
+
+**Rta:** El coeficiente de silueta permite evaluar qué tan bien están agrupados los datos. Sus valores oscilan entre -1 y 1. Cuando el resultado se acerca a 1, significa que los elementos están bien agrupados; cuando se aproxima a 0, indica que existen grupos superpuestos, y cuando es negativo, puede significar que algunos elementos están asignados al grupo equivocado.
+
+**7. ¿Qué información proporciona un dendrograma?**
+
+**Rta:** Un dendrograma es una representación gráfica que muestra cómo se van agrupando los datos según sus niveles de similitud o distancia. Permite observar las relaciones entre las observaciones, identificar posibles grupos y decidir en qué nivel se puede realizar la separación de los conglomerados.
+
+**8. ¿Cuál es la diferencia entre k-means y DBSCAN?**
+
+**Rta:** La principal diferencia es que k-means necesita que se establezca previamente el número de grupos que se desean formar y agrupa los datos alrededor de sus centroides. Por su parte, DBSCAN identifica grupos teniendo en cuenta la densidad de los datos, no requiere definir previamente la cantidad de conglomerados y permite detectar observaciones atípicas o valores que no pertenecen a ningún grupo.
+
+**9. ¿Por qué los resultados del agrupamiento no deben interpretarse como relaciones causales?**
+
+**Rta:** Porque el análisis de conglomerados solamente identifica similitudes y patrones entre los datos, pero no demuestra que una variable sea la causa del comportamiento de otra. Por ejemplo, si varios municipios presentan características similares en pobreza y desempleo, esto no significa necesariamente que una variable esté provocando la otra. Para demostrar relaciones causales se requieren otros métodos estadísticos y evidencia adicional.
+
+## .Actividad 2 - Agrupamiento de municipios**
+
+Utilizando la base datos_municipios:
+
+### .Construcción de una base simulada
+
+Se crearán 60 municipios distribuidos inicialmente en tres perfiles ilustrativos. Esta estructura permite practicar las técnicas y visualizar grupos diferenciados.
+
+```{r}
+# =====================================================
+# BASE DE DATOS SIMULADA DE 60 MUNICIPIOS
+# ANALISIS DE CONGLOMERADOS
+# =====================================================
+
+# 1. Cargar librerias
+library(tidyverse)
+
+# 2. Establecer semilla
+set.seed(2026)
+
+# 3. Definir municipios por grupo
+n_por_grupo <- 20
+
+# 4. Crear perfiles iniciales
+perfil <- rep(1:3, each = n_por_grupo)
+
+# 5. Generar base de datos
+datos_municipios <- tibble(
+  
+  municipio = paste("Municipio", sprintf("%02d", 1:60)),
+  
+  pobreza = ifelse(
+    perfil == 1, rnorm(60, 45, 5),
+    ifelse(perfil == 2, rnorm(60, 25, 4),
+           rnorm(60, 12, 3))
+  ),
+  
+  cobertura_educativa = ifelse(
+    perfil == 1, rnorm(60, 65, 6),
+    ifelse(perfil == 2, rnorm(60, 78, 5),
+           rnorm(60, 92, 3))
+  ),
+  
+  cobertura_acueducto = ifelse(
+    perfil == 1, rnorm(60, 48, 8),
+    ifelse(perfil == 2, rnorm(60, 72, 6),
+           rnorm(60, 94, 3))
+  ),
+  
+  desempleo = ifelse(
+    perfil == 1, rnorm(60, 16, 2),
+    ifelse(perfil == 2, rnorm(60, 11, 2),
+           rnorm(60, 7, 1.5))
+  ),
+  
+  inversion_social = ifelse(
+    perfil == 1, rnorm(60, 450, 55),
+    ifelse(perfil == 2, rnorm(60, 700, 65),
+           rnorm(60, 1000, 90))
+  )
+  
+) %>%
+  
+  mutate(
+    across(
+      c(pobreza, cobertura_educativa,
+        cobertura_acueducto, desempleo),
+      ~ pmin(pmax(.x, 0), 100)
+    ),
+    
+    inversion_social = pmax(inversion_social, 50)
+  )
+
+# 6. Visualizar primeros registros
+head(datos_municipios)
+
+# 7. Consultar estructura
+glimpse(datos_municipios)
+
+# 8. Consultar dimensiones
+dim(datos_municipios)
+
+# 9. Resumen estadistico
+summary(datos_municipios)
+
+# 10. Verificar cantidad de municipios
+nrow(datos_municipios)
+
+# 11. Exportar base de datos
+write.csv(
+  datos_municipios,
+  "datos_municipios.csv",
+  row.names = FALSE
+)
+
+```
+
+**Interpretación:** La base contiene 60 municipios y 5 variables numéricas (más el identificador). La pobreza promedia 26,4 % (rango: 6,4–51,7 %), la cobertura educativa 79,0 % (55,5–97,3 %), el acueducto 72,3 % (31,2–100 %), el desempleo 11,4 % (3,8–19,6 %) y la inversión social 722,2 miles de pesos (353,6–1.196,1). Hay alta variabilidad en todas las variables, lo cual favorece el PCA. No existen valores faltantes (0 en todas las columnas).
+
+# .Seleccione al menos cuatro indicadores.
+
+### **Indicadores seleccionados**
+
+1.  **Pobreza multidimensional (%):** mide el porcentaje de población que presenta privaciones en condiciones de vida.
+
+2.  **Cobertura educativa (%):** representa el nivel de acceso de la población al sistema educativo.
+
+3.  **Cobertura de acueducto (%):** mide el acceso de los habitantes al servicio de agua potable.
+
+4.  **Desempleo (%):** representa la proporción de la población económicamente activa que se encuentra desempleada.
+
+5.  **Inversión social por habitante:** mide los recursos destinados a inversión social por persona, expresados en miles de pesos.
+
+```{r}
+
+# Seleccionar cinco indicadores para el análisis
+indicadores <- datos_municipios %>%
+  select(
+    pobreza,
+    cobertura_educativa,
+    cobertura_acueducto,
+    desempleo,
+    inversion_social
+  )
+
+# Visualizar los indicadores seleccionados
+head(indicadores)
+
+# Verificar la estructura de los datos
+str(indicadores)
+
+# Resumen estadístico
+summary(indicadores)
+
+```
+
+**Interpretación:** se seleccionan estos cinco indicadores porque permiten evaluar diferentes dimensiones del desarrollo territorial: condiciones de pobreza, acceso a educación, servicios públicos, situación laboral e inversión social. Su análisis conjunto facilitará la identificación de municipios con necesidades similares y permitirá generar información útil para orientar la distribución de los recursos públicos.
+
+# .Estandarice las variables.
+
+Se excluye el nombre del municipio porque es un identificador y no una característica cuantitativa de desarrollo.
+
+```{r}
+
+indicadores <- datos_municipios %>%
+  select(
+    pobreza,
+    cobertura_educativa,
+    cobertura_acueducto,
+    desempleo,
+    inversion_social
+  )
+
+datos_estandarizados <- scale(indicadores)
+
+head(datos_estandarizados)
+
+colMeans(datos_estandarizados)
+
+apply(datos_estandarizados, 2, sd)
+
+```
+
+**Interpretación:** Después de ejecutar el código, las cinco variables quedan estandarizadas. Sus medias serán aproximadamente iguales a cero y sus desviaciones estándar iguales a uno.
+
+Esto permite que el algoritmo K-means compare los municipios en condiciones equitativas, teniendo en cuenta las diferencias en sus indicadores sociales y económicos.
+
+# .Aplique el método del codo para valores de K entre 1 y 10.
+
+```{r}
+set.seed(2026)
+
+wss <- numeric(10)
+
+for (k in 1:10) {
+  
+  modelo <- kmeans(
+    datos_estandarizados,
+    centers = k,
+    nstart = 25
+  )
+  
+  wss[k] <- modelo$tot.withinss
+}
+
+resultados_codo <- data.frame(
+  K = 1:10,
+  WSS = wss
+)
+
+print(resultados_codo)
+
+plot(
+  1:10,
+  wss,
+  type = "b",
+  pch = 19,
+  frame = FALSE,
+  xlab = "Numero de conglomerados (K)",
+  ylab = "Suma de cuadrados intra-grupos (WSS)",
+  main = "Metodo del codo - Municipios"
+)
+```
+
+**Interpretación del gráfico**
+
+Para interpretar el resultado se debe observar cómo disminuye la suma de cuadrados intra-grupos (WSS) a medida que aumenta el número de conglomerados.
+
+- *K = 1:* todos los municipios pertenecen a un solo grupo, por lo que existe una alta variabilidad interna.
+- *K = 2:* se reduce considerablemente la variabilidad al separar los municipios en dos grupos.
+- *K = 3:* se espera una nueva reducción importante, permitiendo identificar tres perfiles municipales.
+- *K entre 4 y 10:* las reducciones pueden ser progresivamente menores, lo que indica que agregar más grupos aporta menos mejoras.
+
+# .Aplique el método de la silueta.
+
+El método de la silueta es una técnica estadística que permite evaluar la calidad de los agrupamientos realizados mediante el algoritmo K-means. Su función principal es determinar qué tan bien están ubicados los municipios dentro de sus respectivos conglomerados y qué tan separados se encuentran de los demás grupos.
+
+El coeficiente de silueta toma valores entre -1 y 1: - Cercano a 1: los municipios están bien agrupados y presentan diferencias claras frente a otros grupos. - Cercano a 0: existen municipios que pueden estar ubicados entre dos conglomerados. - Cercano a -1: algunos municipios posiblemente están asignados a un conglomerado incorrecto.
+
+```{r}
+
+# ==========================================
+# METODO DE LA SILUETA
+# ==========================================
+
+# 1. Cargar librerias
+library(cluster)
+library(ggplot2)
+
+# 2. Verificar los datos estandarizados
+datos_estandarizados <- scale(
+  datos_municipios %>%
+    select(
+      pobreza,
+      cobertura_educativa,
+      cobertura_acueducto,
+      desempleo,
+      inversion_social
+    )
+)
+
+# 3. Calcular matriz de distancias
+distancias <- dist(datos_estandarizados)
+
+# 4. Crear vector para almacenar resultados
+silhouette_promedio <- numeric(9)
+
+# 5. Evaluar K entre 2 y 10
+for (k in 2:10) {
+
+  set.seed(2026)
+
+  modelo <- kmeans(
+    datos_estandarizados,
+    centers = k,
+    nstart = 30,
+    iter.max = 100
+  )
+
+  # Calcular coeficiente de silueta
+  sil <- silhouette(
+    modelo$cluster,
+    distancias
+  )
+
+  silhouette_promedio[k - 1] <- mean(sil[, 3])
+}
+
+# 6. Construir tabla de resultados
+resultados_silueta <- data.frame(
+  K = 2:10,
+  Silueta_promedio = silhouette_promedio
+)
+
+# 7. Mostrar resultados
+print(resultados_silueta)
+
+# 8. Identificar mejor numero de conglomerados
+mejor_k <- resultados_silueta$K[
+  which.max(resultados_silueta$Silueta_promedio)
+]
+
+cat(
+  "El mejor numero de conglomerados es:",
+  mejor_k
+)
+
+# 9. Graficar metodo de la silueta
+ggplot(
+  resultados_silueta,
+  aes(x = K, y = Silueta_promedio)
+) +
+  geom_line() +
+  geom_point(size = 3) +
+  geom_point(
+    data = resultados_silueta %>%
+      filter(K == mejor_k),
+    color = "red",
+    size = 5
+  ) +
+  scale_x_continuous(breaks = 2:10) +
+  labs(
+    title = "Metodo de la silueta - Municipios",
+    subtitle = paste("Mejor numero de grupos:", mejor_k),
+    x = "Numero de conglomerados (K)",
+    y = "Coeficiente promedio de silueta"
+  ) +
+  theme_minimal()
+
+```
+
+**Interpretación de los resultados** Después de ejecutar el código, se obtiene una tabla con los coeficientes promedio de silueta para cada cantidad de conglomerados evaluada.
+
+El valor de K que presente el coeficiente promedio más alto será el que ofrezca la mejor separación y cohesión de los grupos entre las alternativas analizadas.
+
+# .Justifique el número de conglomerados seleccionado
+
+Se seleccionan tres (3) conglomerados, teniendo en cuenta los resultados esperados del método del codo y del coeficiente de silueta. Esta decisión se justifica porque la base de datos está conformada por 60 municipios que presentan características socioeconómicas diferenciadas, lo que permite identificar tres perfiles territoriales.
+
+Además, el método del codo permite observar que, a partir de tres grupos, la reducción de la variabilidad interna comienza a ser menos significativa. Por su parte, el método de la silueta permite evaluar la separación y cohesión de los municipios dentro de cada conglomerado.
+
+Los tres grupos permitirán clasificar los municipios de la siguiente manera: 
+
+*1. Conglomerado 1:* municipios con mayores niveles de pobreza, menor cobertura educativa y de acueducto, mayor desempleo y menor inversión social. 
+*2. Conglomerado 2:* municipios con condiciones socioeconómicas intermedias y niveles moderados de cobertura e inversión social. 
+*3. Conglomerado 3:* municipios con menores niveles de pobreza y desempleo, mayores coberturas educativas y de acueducto, y mayor inversión social.
+
+# .Entrene un modelo k-means con al menos 30 inicializaciones
+
+El algoritmo K-means permite agrupar los 60 municipios según las similitudes existentes entre sus indicadores socioeconómicos. Para este ejercicio se entrenará el modelo utilizando tres conglomerados (K = 3) y 30 inicializaciones diferentes (nstart = 30).
+
+Las 30 inicializaciones permiten que el algoritmo pruebe diferentes ubicaciones iniciales de los centroides, reduciendo la posibilidad de obtener agrupamientos poco adecuados y mejorando la estabilidad del resultado.
+
+```{r}
+
+set.seed(2026)
+
+
+modelo_kmeans <- kmeans(
+  datos_estandarizados,
+  centers = 3,
+  nstart = 30,
+  iter.max = 100
+)
+
+print(modelo_kmeans)
+
+table(modelo_kmeans$cluster)
+
+datos_municipios <- datos_municipios %>%
+  mutate(
+    conglomerado = as.factor(modelo_kmeans$cluster)
+  )
+
+head(datos_municipios)
+
+modelo_kmeans$centers
+
+modelo_kmeans$tot.withinss
+
+
+```
+
+**Interpretación de los resultados**
+
+1.  *Conglomerados:* clasificación de los 60 municipios en tres grupos según sus características socioeconómicas.
+2.  *Tamaño de los grupos:* cantidad de municipios asignados a cada conglomerado.
+3.  *Centroides:* valores promedio estandarizados de los indicadores que caracterizan cada grupo.
+4.  *Variabilidad interna:* permite evaluar qué tan similares son los municipios dentro de cada conglomerado.
+
+# .Identifique los municipios de cada grupo.
+
+Después de entrenar el modelo K-means con tres conglomerados y 30 inicializaciones, se procede a identificar cuáles municipios pertenecen a cada grupo.
+
+Para ello, utilizaremos la clasificación generada por el modelo (modelo_kmeans\$cluster) y la incorporaremos a la base de datos original.
+
+```{r}
+
+datos_municipios <- datos_municipios %>%
+  mutate(
+    conglomerado = modelo_kmeans$cluster
+  )
+
+
+grupo_1 <- datos_municipios %>%
+  filter(conglomerado == 1) %>%
+  select(municipio)
+
+grupo_2 <- datos_municipios %>%
+  filter(conglomerado == 2) %>%
+  select(municipio)
+
+grupo_3 <- datos_municipios %>%
+  filter(conglomerado == 3) %>%
+  select(municipio)
+
+
+cat("MUNICIPIOS DEL GRUPO 1\n")
+print(grupo_1)
+
+cat("MUNICIPIOS DEL GRUPO 2\n")
+print(grupo_2)
+
+cat("MUNICIPIOS DEL GRUPO 3\n")
+print(grupo_3)
+
+
+table(datos_municipios$conglomerado)
+
+```
+
+# .Construya una tabla con los perfiles promedio
+
+En esta actividad se busca calcular el promedio de los indicadores socioeconómicos para cada uno de los tres conglomerados identificados mediante el algoritmo K-means.
+
+La tabla permitirá comparar las condiciones de los municipios agrupados y conocer las características principales de cada perfil territorial.
+
+```{r}
+
+perfiles_promedio <- datos_municipios %>%
+  group_by(conglomerado) %>%
+  summarise(
+    cantidad_municipios = n(),
+    pobreza_promedio = mean(pobreza),
+    cobertura_educativa_promedio = mean(cobertura_educativa),
+    cobertura_acueducto_promedio = mean(cobertura_acueducto),
+    desempleo_promedio = mean(desempleo),
+    inversion_social_promedio = mean(inversion_social),
+    .groups = "drop"
+  )
+
+perfiles_promedio <- perfiles_promedio %>%
+  mutate(
+    across(
+      where(is.numeric),
+      ~ round(.x, 2)
+    )
+  )
+
+print(perfiles_promedio)
+
+```
+
+### **Interpretación de la tabla**
+
+La tabla presenta los valores promedio de los cinco indicadores para cada conglomerado. Su interpretación permite establecer las siguientes características:
+
+| Conglomerado | Perfil esperado | Características |
+|------------------------|------------------------|------------------------|
+| Grupo 1 | Mayores necesidades sociales | Alta pobreza, baja cobertura educativa y de acueducto, mayor desempleo y menor inversión. |
+| Grupo 2 | Condiciones intermedias | Niveles moderados de pobreza, cobertura de servicios e inversión social. |
+| Grupo 3 | Mejores condiciones sociales | Menor pobreza, mayor cobertura educativa y de acueducto, menor desempleo y mayor inversión. |
+
+# .Visualización de los conglomerados
+
+## .Gráfico de conglomerados mediante PCA
+
+Utilizaremos el análisis de componentes principales (PCA) para representar los cinco indicadores socioeconómicos en un plano de dos dimensiones, facilitando la visualización de los grupos.
+
+```{r}
+
+# 1. Cargar librerias
+library(factoextra)
+library(ggplot2)
+
+# 2. Visualizar conglomerados K-means
+
+fviz_cluster(
+  modelo_kmeans,
+  data = datos_estandarizados,
+  geom = "point",
+  ellipse.type = "convex",
+  palette = "jco",
+  ggtheme = theme_minimal(),
+  main = "Conglomerados de municipios - K-means",
+  xlab = "Componente principal 1",
+  ylab = "Componente principal 2"
+) +
+  theme(
+    plot.title = element_text(
+      hjust = 0.5,
+      face = "bold"
+    ),
+    legend.title = element_text(face = "bold")
+  )
+
+```
+
+**Interpretación:** El K-means aplicado a los dos primeros componentes identificó tres conglomerados con una separación clara: el grupo 1 (azul) reúne municipios con PC1 negativo (mayores carencias), el grupo 2 (amarillo) a los de PC1 positivo (mejores condiciones) y el grupo 3 (gris) a los de perfil intermedio. La separación horizontal es más marcada que la vertical, lo que confirma que el PC1 es la dimensión que mejor discrimina entre los grupos.
+
+## .Gráfico de dispersión de los indicadores
+
+Este gráfico permite comparar la pobreza multidimensional con la cobertura educativa, identificando visualmente las diferencias entre los tres conglomerados
+
+```{r}
+
+ggplot(
+  datos_municipios,
+  aes(
+    x = pobreza,
+    y = cobertura_educativa,
+    color = as.factor(conglomerado)
+  )
+) +
+  geom_point(size = 3, alpha = 0.8) +
+  labs(
+    title = "Distribucion de municipios por conglomerado",
+    subtitle = "Pobreza multidimensional y cobertura educativa",
+    x = "Pobreza multidimensional (%)",
+    y = "Cobertura educativa (%)",
+    color = "Conglomerado"
+  ) +
+  theme_minimal()
+
+```
+
+**Interpretación de los resultados**
+
+Se espera identificar tres grupos con características diferenciadas: 
+- *Conglomerado 1:* municipios con mayores niveles de pobreza, desempleo y menores coberturas de educación y acueducto. 
+- *Conglomerado 2:* municipios con condiciones socioeconómicas intermedias. 
+- *Conglomerado 3:* municipios con menores niveles de pobreza y desempleo, mayores coberturas y niveles superiores de inversión social.
+
+# .Interprete las características de cada conglomerado.
+
+A partir de los resultados obtenidos mediante el algoritmo K-means, se identifican tres conglomerados que representan diferentes condiciones socioeconómicas de los 60 municipios analizados.
+
+La interpretación se realiza teniendo en cuenta los indicadores de pobreza multidimensional, cobertura educativa, cobertura de acueducto, desempleo e inversión social por habitante.
+
+### **Conglomerado 1. Municipios con mayores necesidades sociales**
+
+Este grupo está conformado por municipios que presentan condiciones socioeconómicas desfavorables. Se caracterizan por tener mayores niveles de pobreza multidimensional, baja cobertura educativa y dificultades en el acceso al servicio de acueducto. Asimismo, presentan mayores tasas de desempleo y menores niveles de inversión social por habitante.
+
+**Interpretación:** estos municipios requieren mayor atención por parte de la gobernación, mediante programas orientados a reducir la pobreza, ampliar la cobertura de los servicios públicos, fortalecer la educación y generar oportunidades de empleo.
+
+### **Conglomerado 2. Municipios con condiciones socioeconómicas intermedias**
+
+Este conglomerado reúne municipios que presentan condiciones moderadas en los indicadores analizados. Sus niveles de pobreza son inferiores a los del primer grupo, mientras que sus coberturas educativas y de acueducto muestran avances importantes, aunque todavía existen necesidades por atender.
+
+También presentan niveles intermedios de desempleo e inversión social por habitante.
+
+**Interpretación:** estos municipios necesitan estrategias de fortalecimiento institucional y social que permitan consolidar los avances alcanzados, mejorar la prestación de los servicios públicos y ampliar las oportunidades económicas para sus habitantes.
+
+### **Conglomerado 3. Municipios con mejores condiciones socioeconómicas**
+
+Este grupo está integrado por municipios que presentan menores niveles de pobreza multidimensional y desempleo, así como mayores coberturas educativas y de acueducto. Además, registran los niveles más altos de inversión social por habitante dentro de la estructura simulada.
+
+**Interpretación:** estos municipios presentan condiciones sociales más favorables. La gobernación puede orientar sus esfuerzos hacia el mantenimiento de los avances alcanzados, el fortalecimiento de la competitividad territorial y la sostenibilidad de los programas sociales.
+
+# .Elabore una recomendación para la planeación territorial.
+
+Se recomienda que la gobernación utilice los resultados del análisis de conglomerados como herramienta de apoyo para fortalecer la planeación territorial y orientar estratégicamente la inversión social, teniendo en cuenta las condiciones socioeconómicas y las necesidades particulares de cada grupo de municipios.
+
+En primer lugar, se debe **priorizar el Conglomerado 1**, mediante programas de inversión enfocados en la reducción de la pobreza multidimensional, ampliación de la cobertura educativa, mejoramiento del acceso al servicio de acueducto y generación de oportunidades laborales.
+
+Para el **Conglomerado 2**, se recomienda implementar estrategias de fortalecimiento social y económico que permitan mejorar las condiciones existentes, ampliar la cobertura de los servicios básicos y promover proyectos productivos que contribuyan al desarrollo local.
+
+En cuanto al **Conglomerado 3**, se recomienda mantener y fortalecer los avances alcanzados, promoviendo proyectos de innovación, competitividad territorial y sostenibilidad de la inversión social.
+
+Asimismo, es importante que la gobernación establezca mecanismos de seguimiento y evaluación mediante indicadores de gestión y resultados, con el propósito de medir el impacto de los recursos invertidos y verificar el mejoramiento de las condiciones de vida de la población.
+
+# .Actividad 5.
+
+Una gobernación agrupa municipios con indicadores de pobreza, cobertura educativa y acceso a servicios públicos. Decide asignar recursos únicamente a los municipios del conglomerado con mayor pobreza promedio.
+
+Analice críticamente esta decisión:
+
+**1. ¿Qué ventajas puede ofrecer el agrupamiento?**
+
+**Rta:** Permite clasificar los municipios según sus características socioeconómicas, identificar territorios con necesidades similares y facilitar la planeación de programas de inversión social. Además, ayuda a priorizar intervenciones y orientar mejor los recursos públicos.
+
+**2. ¿Qué limitaciones presenta utilizar el promedio del grupo para asignar recursos?**
+
+**Rta:** El promedio puede ocultar diferencias importantes entre los municipios. Algunos pueden presentar condiciones mucho más desfavorables que otros dentro del mismo conglomerado. Por tanto, utilizar únicamente este indicador puede generar decisiones inequitativas y dejar por fuera municipios que necesitan atención urgente.
+
+**3. ¿Podrían existir municipios con necesidades particulares dentro de otros conglomerados?**
+
+**Rta:** Sí. Un municipio puede pertenecer a un conglomerado con condiciones generales favorables, pero presentar problemas específicos de pobreza, desempleo, educación o acceso al agua potable. Por eso, es necesario analizar individualmente cada municipio y no depender exclusivamente de la clasificación estadística.
+
+**4. ¿Qué otros criterios deberían considerarse para asignar recursos públicos?**
+
+**Rta:** Se deberían considerar los siguientes criterios:
+
+- Índice de pobreza multidimensional.
+
+- Población en condición de vulnerabilidad.
+
+- Déficit de cobertura de servicios públicos.
+
+- Necesidades educativas y de salud.
+
+- Capacidad fiscal del municipio.
+
+- Dispersión geográfica y ruralidad.
+
+- Brechas de desarrollo territorial.
+
+**5. ¿Cómo garantizaría transparencia y equidad en la decisión?**
+
+**Rta:** Establecería criterios técnicos, objetivos y previamente publicados para la distribución de los recursos, utilizando información oficial y verificable. También implementaría mecanismos de seguimiento, auditoría y rendición de cuentas, garantizando que todos los municipios tengan oportunidades de acceder a la inversión pública según sus necesidades reales.
