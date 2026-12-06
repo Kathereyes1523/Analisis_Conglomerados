@@ -93,8 +93,6 @@ Al finalizar el módulo, el estudiante estará en capacidad de:
 
 - Reconocer la importancia de la preparación y estandarización de los datos.
 
-<!-- -->
-
 - Calcular e interpretar medidas de distancia o disimilitud.
 
 - Aplicar el algoritmo k-means y seleccionar un número razonable de grupos.
